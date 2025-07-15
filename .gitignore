@@ -1,3 +1,4 @@
 node_modules
 .env
 .vercel
+bnadmin-key.json
