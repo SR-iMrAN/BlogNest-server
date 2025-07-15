@@ -3,14 +3,14 @@ const cors = require("cors");
 const dotenv = require("dotenv");
 const { MongoClient, ServerApiVersion, ObjectId } = require("mongodb");
 const admin = require("firebase-admin");
-const blogRoutes = require("./routes/blogs");
+// const blogRoutes = require("./routes/blogs"); // Commented out for testing
 
 dotenv.config();
 const app = express();
 const port = process.env.PORT || 3007;
 
 // Firebase Admin SDK
-const serviceAccount = require("./admin-key.json");
+const serviceAccount = require("./bnadmin-key.json");
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
 });
@@ -36,8 +36,8 @@ const verifyFirebaseToken = async (req, res, next) => {
 };
 
 // MongoDB Connection URI
-const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.mongodb.net/blognest?retryWrites=true&w=majority`;
 
+const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.ucobpn7.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
@@ -49,7 +49,7 @@ const client = new MongoClient(uri, {
 // DB + Routes
 async function run() {
   try {
-    await client.connect();
+    // await client.connect();
     const db = client.db("blognest");
 
     const blogCollection = db.collection("blogs");
@@ -63,8 +63,7 @@ async function run() {
       next();
     });
 
-    // Routes
-    app.use("/blogs", blogRoutes(verifyFirebaseToken));
+    // app.use("/blogs", blogRoutes(verifyFirebaseToken)); // Commented out for testing
 
     app.get("/", (req, res) => {
       res.send("BlogNest Server is Running!");
