@@ -37,35 +37,6 @@ const verifyToken = async (req, res, next) => {
   }
 };
 
-// Firebase JWT verification route
-// app.post('/jwt', async (req, res) => {
-//   const { token } = req.body;
-
-//   try {
-//     const decodedUser = await admin.auth().verifyIdToken(token);
-//     res.send({ success: true, user: decodedUser });
-//   } catch (error) {
-//     console.error('JWT fetch error:', error);
-//     res.status(403).send({ message: 'Invalid Firebase token' });
-//   }
-// });
-app.post('/jwt', async (req, res) => {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).send({ message: 'Unauthorized: No token provided' });
-  }
-
-  const token = authHeader.split(' ')[1];
-
-  try {
-    const decodedUser = await admin.auth().verifyIdToken(token);
-    res.send({ success: true, user: decodedUser });
-  } catch (error) {
-    console.error('JWT fetch error:', error);
-    res.status(403).send({ message: 'Invalid Firebase token' });
-  }
-});
 // MongoDB connection URI
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.ucobpn7.mongodb.net/${process.env.DB_NAME}?retryWrites=true&w=majority&appName=Cluster0`;
 
@@ -74,11 +45,12 @@ const client = new MongoClient(uri);
 
 async function run() {
   try {
-
+    await client.connect();
     console.log('MongoDB connected');
 
     const db = client.db(process.env.DB_NAME);
     const blogsCollection = db.collection('blogs');
+    const wishlistCollection = db.collection('wishlist'); // Initialize wishlist collection
 
     // Root
     app.get('/', (req, res) => {
@@ -104,20 +76,49 @@ async function run() {
       res.send(result);
     });
 
+    // Get Wishlist for User (protected)
     app.get('/wishlist', verifyToken, async (req, res) => {
-  const email = req.query.email;
-  if (req.decoded.email !== email) {
-    return res.status(403).send({ message: 'Forbidden Access' });
-  }
-  const result = await wishlistCollection.find({ userEmail: email }).toArray();
-  res.send(result);
-});
+      const email = req.query.email;
+       console.log('✅ /wishlist GET hit with email:', req.query.email);
+      if (req.decoded.email !== email) {
+        return res.status(403).send({ message: 'Forbidden Access' });
+      }
+      const result = await wishlistCollection.find({ userEmail: email }).toArray();
+      res.send(result);
+    });
 
-// DELETE: Remove wishlist by ID
-app.delete('/wishlist/:id', verifyToken, async (req, res) => {
-  const result = await wishlistCollection.deleteOne({ _id: new ObjectId(req.params.id) });
-  res.send(result);
-});
+    // Add to Wishlist (protected)
+    app.post('/wishlist', verifyToken, async (req, res) => {
+      const wishlistItem = req.body;
+
+      // Ensure token email matches wishlist user email
+      if (req.decoded.email !== wishlistItem.userEmail) {
+        return res.status(403).send({ message: 'Forbidden Access' });
+      }
+
+      try {
+        const exists = await wishlistCollection.findOne({
+          userEmail: wishlistItem.userEmail,
+          blogId: wishlistItem.blogId,
+        });
+
+        if (exists) {
+          return res.status(409).send({ message: 'Item already in wishlist' });
+        }
+
+        const result = await wishlistCollection.insertOne(wishlistItem);
+        res.send(result);
+      } catch (error) {
+        console.error('Failed to add wishlist item:', error);
+        res.status(500).send({ message: 'Internal Server Error' });
+      }
+    });
+
+    // DELETE: Remove wishlist item by ID (protected)
+    app.delete('/wishlist/:id', verifyToken, async (req, res) => {
+      const result = await wishlistCollection.deleteOne({ _id: new ObjectId(req.params.id) });
+      res.send(result);
+    });
 
   } catch (err) {
     console.error('Server Error:', err);
