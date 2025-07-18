@@ -20,8 +20,9 @@ admin.initializeApp({
 // Verify Firebase Token Middleware
 const verifyToken = async (req, res, next) => {
   const authHeader = req.headers.authorization;
-
+  console.log('Authorization header:', authHeader);
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
+     console.log('No or malformed Authorization header');
     return res.status(401).send({ message: 'Unauthorized: No token provided' });
   }
 
@@ -45,7 +46,7 @@ const client = new MongoClient(uri);
 
 async function run() {
   try {
-    await client.connect();
+    
     console.log('MongoDB connected');
 
     const db = client.db(process.env.DB_NAME);
@@ -65,13 +66,16 @@ async function run() {
     });
 
     // Protected: Get Blogs
-    app.get('/blogs', verifyToken, async (req, res) => {
-      const blogs = await blogsCollection.find().toArray();
-      res.send(blogs);
-    });
-
+    // app.get('/blogs', verifyToken, async (req, res) => {
+    //   const blogs = await blogsCollection.find().toArray();
+    //   res.send(blogs);
+    // });
+app.get('/blogs', async (req, res) => {
+  const blogs = await blogsCollection.find().toArray();
+  res.send(blogs);
+});
     // Protected: Delete Blog
-    app.delete('/blogs/:id', verifyToken, async (req, res) => {
+    app.delete('/blogs/:id',  async (req, res) => {
       const result = await blogsCollection.deleteOne({ _id: new ObjectId(req.params.id) });
       res.send(result);
     });
