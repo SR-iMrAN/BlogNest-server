@@ -46,7 +46,7 @@ const client = new MongoClient(uri);
 
 async function run() {
   try {
-    await client.connect();
+    // await client.connect();
     console.log('MongoDB connected');
 
     const db = client.db(process.env.DB_NAME);
@@ -60,8 +60,9 @@ async function run() {
     });
 
     // Public: Add Blog
-    app.post('/blogs', async (req, res) => {
+    app.post('/blogs',verifyToken, async (req, res) => {
       const blog = req.body;
+      blog.userEmail = req.decoded.email;
       const result = await blogsCollection.insertOne(blog);
       res.send(result);
     });
@@ -93,15 +94,45 @@ app.get('/blogs/:id', async (req, res) => {
       const result = await blogsCollection.deleteOne({ _id: new ObjectId(req.params.id) });
       res.send(result);
     });
+    // PUT: Update a blog (protected)
+app.put('/blogs/:id', verifyToken, async (req, res) => {
+  const id = req.params.id;
+  const updatedData = req.body;
+
+  const existingBlog = await blogsCollection.findOne({ _id: new ObjectId(id) });
+
+  if (!existingBlog) {
+    return res.status(404).send({ message: 'Blog not found' });
+  }
+
+  // ✅ Only allow the original creator to update
+  if (existingBlog.userEmail !== req.decoded.email) {
+    return res.status(403).send({ message: 'Forbidden: You can only edit your own blog' });
+  }
+
+  const result = await blogsCollection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: updatedData }
+  );
+
+  res.send(result);
+});
+
 //comets
-app.post('/comments', async (req, res) => {
+app.post('/comments',verifyToken, async (req, res) => {
   const commentData = req.body;
 
-  // if (req.decoded.email !== commentData.email) {
-  //   return res.status(403).send({ message: 'Forbidden: Invalid user' });
-  // }
+  if (req.decoded.email !== commentData.email) {
+    return res.status(403).send({ message: 'Forbidden: Invalid user' });
+  }
 
   try {
+    const blog = await blogsCollection.findOne({ _id: new ObjectId(commentData.blogId) });
+
+    if (blog?.userEmail === commentData.email) {
+      return res.status(403).send({ message: 'You cannot comment on your own blog' });
+    }
+
     const result = await commentsCollection.insertOne(commentData);
     res.send(result);
   } catch (error) {
