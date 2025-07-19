@@ -46,11 +46,12 @@ const client = new MongoClient(uri);
 
 async function run() {
   try {
-    
+    await client.connect();
     console.log('MongoDB connected');
 
     const db = client.db(process.env.DB_NAME);
     const blogsCollection = db.collection('blogs');
+    const commentsCollection = db.collection('comments');
     const wishlistCollection = db.collection('wishlist'); // Initialize wishlist collection
 
     // Root
@@ -92,6 +93,49 @@ app.get('/blogs/:id', async (req, res) => {
       const result = await blogsCollection.deleteOne({ _id: new ObjectId(req.params.id) });
       res.send(result);
     });
+//comets
+app.post('/comments', async (req, res) => {
+  const commentData = req.body;
+
+  // if (req.decoded.email !== commentData.email) {
+  //   return res.status(403).send({ message: 'Forbidden: Invalid user' });
+  // }
+
+  try {
+    const result = await commentsCollection.insertOne(commentData);
+    res.send(result);
+  } catch (error) {
+    console.error('Error adding comment:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+app.get('/comments', async (req, res) => {
+  const blogId = req.query.blogId;
+
+  if (!blogId) {
+    return res.status(400).send({ message: 'Missing blogId query parameter' });
+  }
+
+  try {
+    const result = await commentsCollection
+      .find({ blogId })
+      .sort({ date: 1 }) // optional: oldest to newest
+      .toArray();
+    res.send(result);
+  } catch (error) {
+    console.error('Error fetching comments:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
+
+
+
+
+
+
+
+
+
 
     // Get Wishlist for User (protected)
     app.get('/wishlist', verifyToken, async (req, res) => {
