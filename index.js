@@ -73,9 +73,25 @@ async function run() {
     //   res.send(blogs);
     // });
 app.get('/blogs', async (req, res) => {
-  const blogs = await blogsCollection.find().toArray();
-  res.send(blogs);
+  try {
+    const { search, category } = req.query;
+    const filter = {};
+
+    if (category && category.trim() !== '') {
+      filter.category = category;
+    }
+
+    if (search && search.trim() !== '') {
+      filter.$text = { $search: search };
+    }
+
+    const blogs = await blogsCollection.find(filter).toArray();
+    res.send(blogs);
+  } catch (error) {
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
 });
+
 app.get('/blogs/:id', async (req, res) => {
   const id = req.params.id;
   try {
@@ -105,7 +121,7 @@ app.put('/blogs/:id', verifyToken, async (req, res) => {
     return res.status(404).send({ message: 'Blog not found' });
   }
 
-  // ✅ Only allow the original creator to update
+ 
   if (existingBlog.userEmail !== req.decoded.email) {
     return res.status(403).send({ message: 'Forbidden: You can only edit your own blog' });
   }
@@ -117,7 +133,15 @@ app.put('/blogs/:id', verifyToken, async (req, res) => {
 
   res.send(result);
 });
-
+app.get('/categories', async (req, res) => {
+  try {
+    const categories = await blogsCollection.distinct('category');
+    res.send(categories);
+  } catch (error) {
+    console.error('Error fetching categories:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
 //comets
 app.post('/comments',verifyToken, async (req, res) => {
   const commentData = req.body;
