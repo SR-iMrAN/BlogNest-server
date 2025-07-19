@@ -74,6 +74,19 @@ app.get('/blogs', async (req, res) => {
   const blogs = await blogsCollection.find().toArray();
   res.send(blogs);
 });
+app.get('/blogs/:id', async (req, res) => {
+  const id = req.params.id;
+  try {
+    const blog = await blogsCollection.findOne({ _id: new ObjectId(id) });
+    if (!blog) {
+      return res.status(404).send({ message: 'Blog not found' });
+    }
+    res.send(blog);
+  } catch (error) {
+    console.error('Error fetching blog:', error);
+    res.status(500).send({ message: 'Internal Server Error' });
+  }
+});
     // Protected: Delete Blog
     app.delete('/blogs/:id',  async (req, res) => {
       const result = await blogsCollection.deleteOne({ _id: new ObjectId(req.params.id) });
